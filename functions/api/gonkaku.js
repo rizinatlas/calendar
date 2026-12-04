@@ -21,9 +21,11 @@ function listingRecords(html){
   return records;
 }
 function months(){const list=[],base=new Date();base.setDate(1);for(let offset=-1;offset<4;offset++){const value=new Date(base.getFullYear(),base.getMonth()+offset,1);list.push([value.getFullYear(),value.getMonth()+1])}return list}
-export const onRequestGet=async()=>{
+export const onRequestGet=async({request})=>{
   try{
-    const pages=await Promise.all(months().map(async([year,month])=>{const response=await fetch(`${ORIGIN}/events?event%5Bmonth%5D=${month}&event%5Byear%5D=${year}`,{headers,cf:{cacheTtl:1800,cacheEverything:true}});return response.ok?listingRecords(await response.text()):[]}));
-    return Response.json({schemaVersion:1,source:`${ORIGIN}/events`,events:[...new Map(pages.flat().map(event=>[event.id,event])).values()]},{headers:{'cache-control':'public, max-age=1800, stale-while-revalidate=7200'}});
+    const params=new URL(request.url).searchParams,year=Number(params.get('year')),month=Number(params.get('month'));
+    const selected=Number.isInteger(year)&&year>=2020&&year<=2100&&Number.isInteger(month)&&month>=1&&month<=12?[[year,month]]:months();
+    const pages=await Promise.all(selected.map(async([y,m])=>{const response=await fetch(`${ORIGIN}/events?event%5Bmonth%5D=${m}&event%5Byear%5D=${y}`,{headers,cf:{cacheTtl:0,cacheEverything:false}});if(!response.ok)throw new Error(`GONG returned ${response.status}`);return listingRecords(await response.text())}));
+    return Response.json({schemaVersion:1,source:`${ORIGIN}/events`,events:[...new Map(pages.flat().map(event=>[event.id,event])).values()]},{headers:{'cache-control':'no-store'}});
   }catch{return Response.json({schemaVersion:1,source:`${ORIGIN}/events`,events:[],error:'reference-source-temporarily-unavailable'},{headers:{'cache-control':'public, max-age=60'}})};
 };
