@@ -3,7 +3,7 @@ body{background:var(--black)}
 .ambient{background:none}
 header{background:#fff;color:#111c2e;border-color:#e1e5eb}
 .brand{color:#111c2e}nav a.active{color:#111c2e}.language{color:#111c2e;border-color:#cbd3dd;background:#fff}
-.workspace{background:#111c2e;border-color:#344154}.calendar-panel,.day{background:#111c2e}
+.workspace{background:#111c2e!important;border-color:#344154}.calendar-panel,.calendar-panel .day{background:#111c2e!important}
 .day{border-color:#344154}.week,.days{border-color:#344154}.date,.week{color:#aab8cc}
 .event,.event.major{background:#1c2a40!important;color:#f7f8fa!important;border-left-color:var(--orange)}
 .event span,.event.major span{color:#b0bed0!important}.filter{color:#d0d8e3;border-color:#526079}.filter.selected{background:var(--orange);border-color:var(--orange);color:#fff}
