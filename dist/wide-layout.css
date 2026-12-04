@@ -6,5 +6,13 @@ main{max-width:1680px!important;width:100%!important;padding:0 clamp(18px,3vw,54
 
 
 
-/* Desktop: center the calendar while allowing room for the adjacent details. */
-@media (min-width:1200px){main{max-width:none!important;padding-inline:24px!important}.workspace{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,min(900px,calc(100vw - 800px))) minmax(0,380px) minmax(0,1fr)!important}.calendar-panel{grid-column:2!important;grid-row:1!important;width:100%!important;min-width:0!important;max-width:100%!important}.detail-panel{grid-column:3!important;grid-row:1!important;min-width:0!important;width:100%!important;grid-template-columns:minmax(0,1fr)!important}.week,.days{width:100%!important;grid-template-columns:repeat(7,minmax(0,1fr))!important}.day{min-width:0!important;overflow:hidden}.event{max-width:100%;overflow-wrap:anywhere}}
+
+/* Center the calendar independently of the adjacent detail panel. */
+@media (min-width:1200px){
+ main{max-width:none!important;width:100%!important;padding-inline:0!important}
+ .workspace{display:block!important;position:relative;width:100%!important;border:0}
+ .calendar-panel{box-sizing:border-box;width:min(1200px,calc(100vw - 800px))!important;max-width:none!important;min-width:0!important;margin:0 auto!important;padding:30px!important}
+ .detail-panel{position:absolute!important;top:0;left:calc(50% + min(600px,(100vw - 800px)/2));width:380px!important;max-width:calc(50vw - min(600px,(100vw - 800px)/2))!important;min-width:0!important;grid-template-columns:minmax(0,1fr)!important}
+ .week,.days{width:100%!important;grid-template-columns:repeat(7,minmax(0,1fr))!important}
+ .day{min-width:0!important;overflow:hidden}.event{max-width:100%;overflow-wrap:anywhere}
+}
