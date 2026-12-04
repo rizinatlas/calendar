@@ -3,7 +3,8 @@ const gongRefreshStatus=document.querySelector('#refresh-status');
 gongRefreshButton.addEventListener('click',async()=>{
   const year=viewMonth.getFullYear(),month=viewMonth.getMonth()+1;
   gongRefreshButton.disabled=true;
-  gongRefreshStatus.textContent=`${year}.${String(month).padStart(2,'0')} GONG 일정을 확인 중…`;
+  const lang=document.documentElement.lang;
+  gongRefreshStatus.textContent=lang==='ja'?`${year}.${String(month).padStart(2,'0')} GONG日程を確認中…`:lang==='en'?`Checking GONG schedule for ${year}.${String(month).padStart(2,'0')}…`:`${year}.${String(month).padStart(2,'0')} GONG 일정을 확인 중…`;
   try{
     const response=await fetch(`/api/gonkaku?year=${year}&month=${month}`,{cache:'no-store'});
     if(!response.ok)throw new Error('source unavailable');
@@ -18,7 +19,7 @@ gongRefreshButton.addEventListener('click',async()=>{
       events.push(incoming);added++;
     }
     renderDays();renderDetail();
-    gongRefreshStatus.textContent=`${year}.${String(month).padStart(2,'0')} 확인: ${added}건 추가, ${matched}건 기존 일정과 일치`;
-  }catch{gongRefreshStatus.textContent='GONG 일정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'}
+    gongRefreshStatus.textContent=lang==='ja'?`${year}.${String(month).padStart(2,'0')}: ${added}件追加、${matched}件は登録済み`:lang==='en'?`${year}.${String(month).padStart(2,'0')}: ${added} added, ${matched} already listed`:`${year}.${String(month).padStart(2,'0')} 확인: ${added}건 추가, ${matched}건 기존 일정과 일치`;
+  }catch{gongRefreshStatus.textContent=lang==='ja'?'GONG日程を取得できませんでした。しばらくしてから再試行してください。':lang==='en'?'Could not load the GONG schedule. Please try again later.':'GONG 일정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'}
   finally{gongRefreshButton.disabled=false}
 });
