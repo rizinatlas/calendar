@@ -4,5 +4,6 @@ main{max-width:1680px!important;width:100%!important;padding:0 clamp(18px,3vw,54
 /* Give the calendar more room on desktop screens. */
 @media (min-width:1200px){main{max-width:1200px!important;margin-inline:auto!important;padding-inline:30px!important}.workspace{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)!important}}
 
-/* Center the calendar itself; keep event details alongside it on desktop. */
-@media (min-width:1200px){main{max-width:none!important;width:100%!important;padding-inline:30px!important}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,min(1140px,calc(100% - 680px))) minmax(0,1fr)!important}.calendar-panel{grid-column:2}.detail-panel{grid-column:3;grid-template-columns:minmax(0,1fr)!important}}
+
+/* Center the calendar on wide desktops while keeping the detail panel readable. */
+@media (min-width:1200px){main{max-width:none!important;width:100%!important;padding-inline:30px!important}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,calc(100% - 760px)) minmax(0,1fr)!important}.calendar-panel{grid-column:2;grid-row:1}.detail-panel{grid-column:3;grid-row:1;grid-template-columns:minmax(0,1fr)!important}}
