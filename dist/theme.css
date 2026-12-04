@@ -10,3 +10,14 @@ header{background:#fff;color:#111c2e;border-color:#e1e5eb}
 .detail-panel{background:#111c2e!important}.event-info-panel,.fight-order-panel{background:#f5f5f2!important;color:#111c2e!important}.detail-date,.info b,.fight span{color:#64738a}.info div,.card-heading,.fight{border-color:#cbd3dd}.detail-tag,.fight strong{color:#e84b35}
 .links a{background:#111c2e}.links a:first-child{background:var(--orange)}.subscribe{border-color:#526079}.subscribe span,.disclaimer{color:#a5b2c5}.subscribe button{border-color:#8291a5;color:#fff}footer{color:#a5b2c5}
 .source-refresh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}.source-refresh button{background:transparent;color:var(--ink);border:1px solid #8291a5;padding:7px 10px;cursor:pointer}.source-refresh button:disabled{opacity:.6;cursor:wait}.source-refresh span{font-size:12px;color:var(--muted)}
+
+/* Match the light archive section of video.mma.gallery. */
+:root{--ink:#111c2e;--muted:#687b92;--line:#d5dbe2;--black:#f5f5f2;--paper:#f5f5f2;--orange:#fa4d38}
+body{background:#f5f5f2;color:#111c2e}
+.workspace,.calendar-panel,.calendar-panel .day,.detail-panel,.event-info-panel,.fight-order-panel{background:#f5f5f2!important;color:#111c2e!important}
+.workspace{border-color:#d5dbe2}.day,.week,.days{border-color:#d5dbe2}.date,.week{color:#66798e}.day.muted{opacity:.45}
+.event,.event.major,.calendar-panel .event.major{background:#fff!important;color:#111c2e!important;border:1px solid #d5dbe2;border-left:2px solid #fa4d38}
+.event span,.event.major span,.calendar-panel .day.compact-day .event.is-expanded span{color:#687b92!important}
+.filter{color:#111c2e;background:#fff;border:1px solid #d5dbe2;border-radius:0}.filter.selected{background:#111c2e;border-color:#111c2e;color:#fff}
+.month-controls button{color:#111c2e;border-color:#c9d2dc}.subscribe{border-color:#d5dbe2}.subscribe span,.disclaimer,.source-refresh span{color:#687b92}.subscribe button,.source-refresh button{color:#111c2e;border-color:#c9d2dc;background:#fff}
+.fight-order-panel{box-shadow:inset 0 1px #d5dbe2}.fight-status{border-color:#d5dbe2;color:#687b92}footer{color:#687b92;border-color:#d5dbe2}
