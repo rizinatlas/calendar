@@ -5,5 +5,6 @@ main{max-width:1680px!important;width:100%!important;padding:0 clamp(18px,3vw,54
 @media (min-width:1200px){main{max-width:1200px!important;margin-inline:auto!important;padding-inline:30px!important}.workspace{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)!important}}
 
 
-/* Center the calendar on wide desktops while keeping the detail panel readable. */
-@media (min-width:1200px){main{max-width:none!important;width:100%!important;padding-inline:30px!important}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,min(1140px,calc(100vw - 820px))) minmax(0,1fr)!important}.calendar-panel{grid-column:2;grid-row:1}.detail-panel{grid-column:3;grid-row:1;grid-template-columns:minmax(0,1fr)!important}}
+
+/* Desktop: center the calendar while allowing room for the adjacent details. */
+@media (min-width:1200px){main{max-width:none!important;padding-inline:24px!important}.workspace{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,min(900px,calc(100vw - 800px))) minmax(0,380px) minmax(0,1fr)!important}.calendar-panel{grid-column:2!important;grid-row:1!important;width:100%!important;min-width:0!important;max-width:100%!important}.detail-panel{grid-column:3!important;grid-row:1!important;min-width:0!important;width:100%!important;grid-template-columns:minmax(0,1fr)!important}.week,.days{width:100%!important;grid-template-columns:repeat(7,minmax(0,1fr))!important}.day{min-width:0!important;overflow:hidden}.event{max-width:100%;overflow-wrap:anywhere}}
