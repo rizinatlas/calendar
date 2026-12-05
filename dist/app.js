@@ -39,7 +39,7 @@ async function loadFightPassSchedule(){try{const response=await fetch('/api/figh
 renderDays();renderDetail();
 
 const [core, {setupGongRefresh}] = await Promise.all([
-  import('/schedule-core.mjs'), import('/source-refresh.js')
+  import('/schedule-core.mjs?v=20261205-editions'), import('/source-refresh.js?v=20261205-editions')
 ]);
 let feeds = [];
 const refreshedMonths = new Map();
