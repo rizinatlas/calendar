@@ -66,17 +66,21 @@ export class WatchRoom {
   }
   async fetch(request) {
     const now = Date.now();
-    const actor = await digest(dayNumber(now) + '/' + (request.headers.get('CF-Connecting-IP') || 'local'));
+    const ip = request.headers.get('CF-Connecting-IP') || '';
+    const actor = await digest(dayNumber(now) + '/' + (ip || 'local'));
     this.rollDay(Date.now());
     try { this.charge('join/'+actor, 100, 60000); }
     catch { return new Response(null, { status: 429 }); }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    const nick = '관객-' + crypto.randomUUID().slice(0, 6);
+    const code = crypto.randomUUID().replaceAll('-', '').slice(0,12).toUpperCase();
+    const nick = '관객-' + code.slice(0,6).toLowerCase();
     const studio = ['onair.mma.gallery','onair.localhost'].includes(new URL(request.url).hostname);
     pair[1].serializeAttachment({ nick, actor, studio, admin: false });
     const rows = this.db.exec('SELECT * FROM (SELECT * FROM chat ORDER BY id DESC LIMIT ?) ORDER BY id', HISTORY).toArray();
-    send(pair[1], {type:'hello', nick, rows, day:dayNumber(Date.now()), live:this.live()?.id || null});
+    const hello = {type:'hello', nick, rows, day:dayNumber(Date.now()), live:this.live()?.id || null};
+    if (!studio) hello.watermark = {ip, code};
+    send(pair[1], hello);
     await this.schedule();
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
