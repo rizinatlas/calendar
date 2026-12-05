@@ -1,0 +1,14 @@
+{
+  "name": "mma-gallery-tv",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "tv.mma.gallery", "custom_domain": true },
+    { "pattern": "onair.mma.gallery", "custom_domain": true }
+  ],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "WatchRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WatchRoom"] }]
+}

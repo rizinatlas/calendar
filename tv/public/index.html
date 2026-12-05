@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101111"><title>MMA Gallery TV · 같이 보기</title>
+  <link rel="stylesheet" href="/tv.css"><script type="module" src="/viewer.js"></script>
+</head>
+<body>
+  <header><a href="/" class="brand" aria-label="MMA Gallery TV 홈"><b>MMA</b><span>GALLERY</span><em>TV</em></a>
+    <span class="station">공개 시청방</span></header>
+  <main><div class="titlebar"><h1>같이 보기</h1><span class="tag" id="air">방송 대기</span></div>
+    <div class="layout"><section aria-label="경기 영상">
+      <div class="player" id="player">
+        <video id="viewer" playsinline autoplay muted></video>
+        <div id="slate"><div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <h2 id="player-title">방송 대기 중</h2><p id="player-note">방송이 시작되면 이곳에 경기 화면이 표시됩니다.</p>
+          <button id="retry" hidden>다시 연결</button></div>
+        <div class="controls"><button id="sound" disabled>소리 켜기</button><button id="full">전체화면</button></div>
+      </div>
+    </section>
+    <aside class="chat" aria-label="실시간 채팅"><div class="chat-head"><h2>실시간 채팅</h2><small id="connection">연결 중</small></div>
+      <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <div class="compose"><small id="nickname">익명 채팅</small>
+        <form id="chat-form"><input id="message" maxlength="400" placeholder="응원 메시지 남기기" aria-label="채팅 메시지" autocomplete="off" required disabled><button id="send" disabled>전송</button></form>
+        <small id="chat-note" role="status">매일 00:00 (한국·일본 시간) 대화가 초기화됩니다.</small>
+      </div></aside></div>
+  </main>
+</body></html>
