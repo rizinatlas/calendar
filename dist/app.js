@@ -36,23 +36,26 @@ const rizinEventKey=value=>(value||'').replaceAll(/[^A-Za-z0-9\u3040-\u30ff\u340
 const sameRizinEvent=(left,right)=>left.p==='RIZIN'&&(left.date===right.date||rizinEventKey(left.n).includes(rizinEventKey(right.n))||rizinEventKey(right.n).includes(rizinEventKey(left.n)));
 async function loadRizinSchedule(){try{const response=await fetch('/api/events?promotion=rizin');if(!response.ok)return;const payload=await response.json();if(!Array.isArray(payload.events)||!payload.events.length)return;const incoming=payload.events.map(item=>{const probe={p:'RIZIN',date:item.date,n:item.title};const current=events.find(event=>sameRizinEvent(event,probe));const time=item.startsAtLocal?`${Number(item.date.slice(5,7))}월 ${Number(item.date.slice(8,10))}일 ${item.startsAtLocal} KST`:`${Number(item.date.slice(5,7))}월 ${Number(item.date.slice(8,10))}일 · 공식 시작 시각 미발표`;const official={sourceFetchedAt:item.fetchedAt,officialUrl:item.officialUrl,posterUrl:item.posterUrl,posterType:item.posterType,posterSourceUrl:item.posterSourceUrl,posterStatus:item.posterStatus};return current?{...current,...official,kst:item.startsAtLocal?time:current.kst,venue:item.venue||current.venue}:{date:item.date,p:'RIZIN',n:item.title,city:'Japan',zone:'JST (UTC+9)',kst:time,cat:'japan',categories:['japan','major'],venue:item.venue||'공식 장소 확인 중',watch:'RIZIN.tv · U-NEXT',officialUrl:item.officialUrl,instagramUrl:'https://www.instagram.com/rizin_pr/',...official,fights:[]}});events=[...events.map(event=>{const matched=incoming.find(item=>sameRizinEvent(event,item));return matched||event}),...incoming.filter(item=>!events.some(event=>sameRizinEvent(event,item)))];renderDays();renderDetail()}catch{ /* Static fallback remains usable while the official adapter is temporarily unavailable. */ }}
 async function loadFightPassSchedule(){try{const response=await fetch('/api/fightpass');if(!response.ok)return;const payload=await response.json();if(!Array.isArray(payload.events)||!payload.events.length)return;const incoming=payload.events.map(item=>({date:item.date,p:item.promotion,n:item.title,city:'공식 개최지 확인 중',zone:'현지 시각 · UFC Fight Pass 공식 일정 기준',kst:`${Number(item.date.slice(5,7))}월 ${Number(item.date.slice(8,10))}일 ${item.kstTime} KST`,cat:'fightpass',categories:item.categories,venue:'공식 장소 확인 중',watch:'UFC Fight Pass',officialUrl:item.officialUrl,watchUrl:item.watchUrl,sourceFetchedAt:item.fetchedAt,fights:[]}));events=[...events.filter(event=>!incoming.some(item=>item.officialUrl===event.officialUrl)),...incoming];renderDays();renderDetail()}catch{ /* Existing official entries remain visible while the Fight Pass schedule is unavailable. */ }}
-const calendarEventKey=value=>(value||'').normalize('NFKC').replaceAll(/[^A-Za-z0-9\u3040-\u30ff\u3400-\u9fff]/g,'').toLowerCase();
-const calendarPromotionKey=value=>{const key=calendarEventKey(value);if(key.startsWith('deep'))return 'deep';if(key.startsWith('one'))return 'one';return key};
-const calendarTitleKey=event=>calendarEventKey(event.n).split(calendarPromotionKey(event.p)).join('');
-const eventOrdinals=event=>new Set([...calendarEventKey(event.n).matchAll(/\d{1,4}/g)].map(match=>match[0]).filter(value=>!/^20\d\d$/.test(value)));
-const sameCalendarEvent=(left,right)=>{if(left.date!==right.date||calendarPromotionKey(left.p)!==calendarPromotionKey(right.p))return false;const a=calendarTitleKey(left),b=calendarTitleKey(right);if(a===b)return true;const leftOrdinals=eventOrdinals(left),rightOrdinals=eventOrdinals(right),hasSharedOrdinal=[...leftOrdinals].some(value=>rightOrdinals.has(value));return hasSharedOrdinal&&a.length>4&&b.length>4&&(a.includes(b)||b.includes(a))};
-const dedupeCalendarEvents=list=>list.reduce((unique,event)=>{const duplicate=unique.findIndex(existing=>sameCalendarEvent(existing,event));if(duplicate<0){unique.push(event);return unique}const existing=unique[duplicate],categories=[...new Set([...(existing.categories||[existing.cat]),...(event.categories||[event.cat])])];unique[duplicate]={...event,...existing,categories,officialUrl:existing.officialUrl||event.officialUrl,referenceUrl:existing.referenceUrl||event.referenceUrl};return unique},[]);
-async function loadGonkakuSchedule(){try{const response=await fetch('/api/gonkaku');if(!response.ok)return;const payload=await response.json();if(!Array.isArray(payload.events)||!payload.events.length)return;const incoming=payload.events.map(item=>({date:item.date,p:item.promotion,n:item.title,city:'Japan',zone:'JST (UTC+9)',kst:`${Number(item.date.slice(5,7))}월 ${Number(item.date.slice(8,10))}일 · 시작 시각 공식 확인 중`,cat:'japan',categories:item.categories,venue:item.venue,watch:'공식 중계 확인 중',referenceUrl:item.referenceUrl,sourceFetchedAt:item.fetchedAt,fights:[]}));events=dedupeCalendarEvents([...events,...incoming]);renderDays();renderDetail()}catch{ /* GONG Kakutogi is a reference feed; official promotion feeds remain primary. */ }}
 renderDays();renderDetail();
 
-
-
-
-
-
-
-
-
-
-const core=await import('/schedule-core.mjs');const feeds=await core.loadFeeds(location.origin);events=core.mergeSchedule(fallbackEvents,feeds);active=events.find(e=>e.p===active?.p&&e.n===active?.n)||events[0];renderDays();renderDetail();
+const [core, {setupGongRefresh}] = await Promise.all([
+  import('/schedule-core.mjs'), import('/source-refresh.js')
+]);
+let feeds = [];
+const refreshedMonths = new Map();
+function updateSchedule() {
+  const previous = active;
+  events = core.mergeSchedule(fallbackEvents, [...feeds, ...refreshedMonths.values()]);
+  active = events.find(event => event.uid === previous?.uid || (previous && core.same(event, previous))) || events[0];
+  renderDays();
+  renderDetail();
+}
+setupGongRefresh(monthKey, (month, records) => {
+  const before = events.length;
+  refreshedMonths.set(month, {path:'/api/gonkaku', events:records});
+  updateSchedule();
+  return Math.max(0, events.length - before);
+});
+feeds = await core.loadFeeds(location.origin);
+updateSchedule();
 }).catch(console.error);
