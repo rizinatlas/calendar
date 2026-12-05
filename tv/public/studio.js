@@ -35,15 +35,6 @@ el('login').onsubmit=async e=>{
     note('경기 탭을 선택하면 송출 전에 화면과 소리를 확인할 수 있습니다.');controls();
   }catch(err){note(err.message);}
 };
-el('source-form').onsubmit=e=>{
-  e.preventDefault();
-  try {
-    const url=new URL(el('source-url').value);
-    if (!['http:','https:'].includes(url.protocol)) throw new Error();
-    window.open(url.href,'_blank','noopener,noreferrer');
-    note('열린 경기 탭을 확인한 뒤 송출실로 돌아와 공유 화면을 선택해 주세요.');
-  }catch{note('http 또는 https 웹페이지 주소를 입력해 주세요.');}
-};
 el('mode').onchange=()=>{
   el('share-help').textContent=el('mode').value==='browser'
     ? '경기 탭을 선택하고 ‘탭 오디오 공유’를 켜세요. 주소창과 다른 탭은 공유되지 않습니다.'
