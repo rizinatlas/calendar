@@ -9,3 +9,4 @@ main{max-width:1650px;margin:auto;padding:32px max(5vw,20px) 50px}.titlebar,.stu
 @media(max-width:800px){main{padding:20px 14px 36px}header{height:56px;padding:0 16px}.layout{grid-template-columns:1fr;gap:12px}.chat{height:clamp(280px,46dvh,480px);max-height:none}.controls{padding:8px}.titlebar{margin-bottom:12px}#slate p{font-size:.8rem}.settings,.actions{flex-wrap:wrap}.fieldrow{flex-wrap:wrap}.fieldrow input{flex:1 1 180px}}
 @media(hover:none){.player.playing .controls{opacity:1!important}}
 .station,.viewer-link{color:var(--muted);font-size:.875rem}.onair{max-width:940px}.onair #studio{margin:0}.onair #preview-box{max-width:100%}.onair #preview-box video{max-height:45vh}.onair #audio-level{width:110px;margin-left:10px}
+.capture-help{border-block:1px solid var(--line);padding:10px 0;margin:10px 0;font-size:.87rem}.capture-help summary{cursor:pointer}.capture-help p,.capture-help li{line-height:1.6}.capture-help ul{padding-inline-start:22px}
