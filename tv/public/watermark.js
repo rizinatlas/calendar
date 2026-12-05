@@ -25,7 +25,7 @@ export function createWatermark(video, mark) {
       mark.hidden = true;
       top = !top;
     }, 2200);
-    nextPulse = setTimeout(pulse, 30000 + Math.random() * 15000);
+    nextPulse = setTimeout(pulse, 5000);
   }
 
   function stop() {
