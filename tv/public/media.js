@@ -1,6 +1,16 @@
-export const makePeer = () => new RTCPeerConnection({
-  iceServers:[{urls:'stun:stun.cloudflare.com:3478'}], bundlePolicy:'max-bundle'
-});
+export function makePeer(iceServers = [], tlsOnly = false) {
+  let servers = iceServers;
+  if (tlsOnly) {
+    servers = iceServers.flatMap(server => {
+      const urls = [server.urls].flat().filter(url => /^turns:[^?]+:443\?transport=tcp$/i.test(url));
+      return urls.length ? [{...server, urls}] : [];
+    });
+    if (!servers.length) throw new Error('TLS 중계 경로를 준비하지 못했습니다.');
+  } else if (!servers.length) {
+    servers = [{urls:'stun:stun.cloudflare.com:3478'}];
+  }
+  return new RTCPeerConnection({iceServers:servers, iceTransportPolicy:tlsOnly?'relay':'all', bundlePolicy:'max-bundle'});
+}
 export function waitFor(pc, event, ready, timeout = 18000) {
   return new Promise((resolve, reject) => {
     const cleanup = () => {
@@ -16,7 +26,12 @@ export function waitFor(pc, event, ready, timeout = 18000) {
 }
 export async function localSDP(pc, type) {
   await pc.setLocalDescription(type === 'offer' ? await pc.createOffer() : await pc.createAnswer());
-  await waitFor(pc,'icegatheringstatechange',() => pc.iceGatheringState === 'complete');
+  // Some networks never answer a UDP probe even when TLS has already produced a candidate.
+  try {
+    await waitFor(pc,'icegatheringstatechange',() => pc.iceGatheringState === 'complete',10000);
+  } catch (error) {
+    if (['failed','closed'].includes(pc.connectionState) || !/^a=candidate:/m.test(pc.localDescription?.sdp || '')) throw error;
+  }
   return {type:pc.localDescription.type, sdp:pc.localDescription.sdp};
 }
 export function captureOptions(mode, quality) {
