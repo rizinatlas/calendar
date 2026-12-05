@@ -4,10 +4,27 @@ import {DatabaseSync} from 'node:sqlite';
 import {WatchRoom,dayNumber,midnight} from '../src/room.mjs';
 import worker from '../src/worker.mjs';
 import {checkCapture,captureOptions,makePeer} from '../public/media.js';
+import {preferredViewerAddress} from '../public/watermark.js';
 
 const offer = {type:'offer',sdp:'v=0\r\nexample'};
 const answer = {...offer,type:'answer'};
 const tracks = [{kind:'video',mid:'0'},{kind:'audio',mid:'1'}];
+test('watermark prefers a public IPv4 observed on the viewer connection and otherwise preserves IPv6',()=>{
+  const original='2001:db8::a';
+  const candidate=(address,type)=>'candidate:123 1 udp 100 '+address+' 3456 typ '+type;
+  const publicCandidate=candidate('1.2.3.4','srflx');
+  for(const native of ['192.0.2.10','::ffff:192.0.2.10','0:0:0:0:0:ffff:c000:020a']){
+    assert.equal(preferredViewerAddress(native,publicCandidate),'192.0.2.10');
+  }
+  assert.equal(preferredViewerAddress(undefined,publicCandidate),'');
+  assert.equal(preferredViewerAddress(original,''),original);
+  for(const type of ['host','relay'])assert.equal(preferredViewerAddress(original,candidate('1.2.3.4',type)),original);
+  for(const ip of ['10.0.0.1','127.0.0.1','100.64.1.7','172.16.1.2','192.168.1.4','169.254.1.2','240.1.1.1','192.0.2.30','2001:db8::1','999.1.1.1','x.local'])
+    assert.equal(preferredViewerAddress(original,candidate(ip,'srflx')),original);
+  const sdp=['v=0','a='+candidate('10.0.0.2','host'),'a='+publicCandidate,''].join('\r\n');
+  assert.equal(preferredViewerAddress(original,sdp),'1.2.3.4');
+  assert.equal(preferredViewerAddress(original,candidate('::ffff:0102:0304','srflx')),'1.2.3.4');
+});
 function setup(){
   const db = new DatabaseSync(':memory:');
   const sockets = [];
