@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {WatchRoom,dayNumber,midnight} from '../src/room.mjs';
 import worker from '../src/worker.mjs';
-import {checkCapture,captureOptions} from '../public/media.js';
+import {checkCapture,captureOptions,makePeer} from '../public/media.js';
 
 const offer = {type:'offer',sdp:'v=0\r\nexample'};
 const answer = {...offer,type:'answer'};
@@ -115,4 +115,49 @@ test('tab capture excludes browser chrome; source mismatch and missing game audi
   assert.equal(checkCapture(stream,'browser'),stream);assert.equal(t.contentHint,'motion');
   assert.throws(()=>checkCapture(stream,'monitor'));
   assert.throws(()=>checkCapture({...stream,getAudioTracks:()=>[]},'browser'),/오디오/);
+});
+
+test('TURN credentials are issued for authorized publishers and current viewers only',async t=>{
+  const {room,socket}=setup(), host=socket(true), guest=socket();
+  room.env.TURN_KEY_ID='test-id'; room.env.TURN_KEY_API_TOKEN='test-secret';
+  const servers=[{urls:['turns:turn.cloudflare.com:443?transport=tcp'],username:'viewer',credential:'temporary'}];
+  const mint=t.mock.method(globalThis,'fetch',async (url,options)=>{
+    assert.equal(url,'https://rtc.live.cloudflare.com/v1/turn/keys/test-id/credentials/generate-ice-servers');
+    assert.equal(options.headers.Authorization,'Bearer test-secret');
+    assert.equal(JSON.parse(options.body).ttl,43200);
+    return Response.json({iceServers:servers},{status:201});
+  });
+  await assert.rejects(room.command(guest,{op:'publisher-ice'}));
+  await assert.rejects(room.command(guest,{op:'watch',live:'offline',turn:true}));
+  assert.equal(mint.mock.callCount(),0);
+  await room.command(host,{op:'auth',key:'testing-only'});
+  assert.deepEqual((await room.command(host,{op:'publisher-ice'})).iceServers,servers);
+  const {live}=await room.command(host,{op:'publish',description:offer,tracks});
+  await room.command(host,{op:'ready',live});
+  assert.deepEqual((await room.command(guest,{op:'watch',live,turn:true})).iceServers,servers);
+  assert.deepEqual((await room.command(guest,{op:'watch',live})).iceServers,[]);
+  assert.equal(mint.mock.callCount(),2);
+  mint.mock.mockImplementation(async()=>new Response(null,{status:503}));
+  const direct=await room.command(guest,{op:'watch',live,turn:true});
+  assert.equal(direct.description.type,'offer');
+  assert.deepEqual(direct.iceServers,[]);
+});
+
+test('normal connections keep all ICE paths and the diagnostic link requires TLS relay on 443',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'RTCPeerConnection');
+  globalThis.RTCPeerConnection=class {constructor(config){this.config=config;}};
+  t.after(()=>{
+    if (original) Object.defineProperty(globalThis,'RTCPeerConnection',original);
+    else delete globalThis.RTCPeerConnection;
+  });
+  const tls='turns:turn.cloudflare.com:443?transport=tcp';
+  const servers=[{urls:'stun:stun.cloudflare.com:3478'},{
+    urls:['turn:turn.cloudflare.com:3478?transport=udp',tls],username:'u',credential:'temporary'
+  }];
+  assert.deepEqual(makePeer(servers).config.iceServers,servers);
+  assert.equal(makePeer().config.iceTransportPolicy,'all');
+  assert.deepEqual(makePeer(servers,true).config,{
+    iceServers:[{...servers[1],urls:[tls]}],iceTransportPolicy:'relay',bundlePolicy:'max-bundle'
+  });
+  assert.throws(()=>makePeer([],true),/TLS/);
 });
