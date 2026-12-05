@@ -54,6 +54,39 @@ test('anonymous chat is persisted and broadcast to both guests; message and rate
   for(let i=0;i<11;i++)await room.command(a,{op:'chat',text:'a'});
   await assert.rejects(room.command(a,{op:'chat',text:'a'}),/잠시 후/);
 });
+test('private greetings carry only the current viewer IP and code, never the shared chat or socket attachment',async t=>{
+  const {room,sql}=setup();
+  const sockets=[];
+  const originalPair=Object.getOwnPropertyDescriptor(globalThis,'WebSocketPair');
+  const originalResponse=globalThis.Response;
+  globalThis.WebSocketPair=class {
+    constructor(){
+      this[0]={};
+      this[1]={messages:[],send(data){this.messages.push(JSON.parse(data));},
+        serializeAttachment(state){this.state=state;}};
+    }
+  };
+  globalThis.Response=class {constructor(body,init){this.status=init.status;}};
+  t.after(()=>{
+    globalThis.Response=originalResponse;
+    if(originalPair) Object.defineProperty(globalThis,'WebSocketPair',originalPair);
+    else delete globalThis.WebSocketPair;
+  });
+  room.ctx.acceptWebSocket=s=>sockets.push(s);
+  for(const [host,ip] of [['tv','192.0.2.38'],['tv','2001:db8::a'],['tv','192.0.2.38'],['onair','192.0.2.81']]){
+    const req=new Request('https://'+host+'.mma.gallery/api/room',{headers:{'CF-Connecting-IP':ip,'X-Forwarded-For':'198.51.100.20'}});
+    assert.equal((await room.fetch(req)).status,101);
+    const {state,messages}=sockets.at(-1);
+    assert.equal(JSON.stringify(state).includes(ip),false);
+    if(host==='tv'){
+      assert.equal(messages[0].watermark.ip,ip);
+      assert.match(messages[0].watermark.code,/^[A-F0-9]{12}$/);
+    }else assert.equal(messages[0].watermark,undefined);
+  }
+  assert.notEqual(sockets[0].messages[0].watermark.code,sockets[2].messages[0].watermark.code);
+  assert.ok(sockets.every(s=>s.messages.length===1));
+  assert.equal(sql.exec('SELECT * FROM chat').toArray().length,0);
+});
 test('KST midnight deletes persisted messages, clears connected viewers, preserves live broadcast',async()=>{
   const {room,socket,sql}=setup(),a=socket();
   const at=Date.parse('2026-12-05T14:59:59.999Z'),next=at+1;
