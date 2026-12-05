@@ -1,6 +1,8 @@
 import {el,connect} from './room-client.js';
 import {makePeer,localSDP} from './media.js';
+import {createWatermark} from './watermark.js';
 const video = el('viewer'), lines = el('messages');
+const watermark = createWatermark(video,el('watermark'));
 const tlsOnly = new URLSearchParams(location.search).get('relay') === 'tls';
 let pc, liveId, day, attempt = 0, wake, clock, joining = false;
 const today = () => Math.floor((Date.now()+32400000)/86400000);
@@ -23,6 +25,7 @@ function slate(title,note,retry=false) {
   el('retry').hidden=!retry; el('player').classList.remove('playing'); el('sound').disabled=true;
 }
 function clearPeer() {
+  watermark.stop();
   clearTimeout(wake); joining=false;
   if (pc) { pc.onconnectionstatechange=null; pc.ontrack=null; pc.close(); pc=null; }
   video.srcObject=null;
@@ -73,6 +76,7 @@ video.onplaying=()=>{
 };
 const call=connect(msg=>{
   if (msg.type==='hello') {
+    watermark.identify(msg.watermark);
     day=msg.day; lines.replaceChildren(); msg.rows.forEach(row); lines.scrollTop=lines.scrollHeight; resetClock();
     el('nickname').textContent=msg.nick; el('connection').textContent='연결됨';
     el('message').disabled=false; el('send').disabled=false; setLive(msg.live);
@@ -93,11 +97,25 @@ el('chat-form').onsubmit=async e=>{
 };
 el('sound').onclick=async()=>{video.muted=!video.muted;await video.play().catch(()=>{});el('sound').textContent=video.muted?'소리 켜기':'소리 끄기';};
 el('retry').onclick=()=>{setLive(liveId,true);};
+const player=el('player');
+function syncFullscreen() {
+  const expanded=player.classList.contains('expanded');
+  document.body.classList.toggle('player-expanded',expanded);
+  el('full').textContent=document.fullscreenElement || expanded ? '전체화면 종료' : '전체화면';
+}
 el('full').onclick=async()=>{
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (el('player').requestFullscreen) await el('player').requestFullscreen();
-    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
-  } catch {el('chat-note').textContent='이 기기에서는 전체화면을 사용할 수 없습니다.';}
+  if (document.fullscreenElement) await document.exitFullscreen().catch(()=>{});
+  else if (player.classList.contains('expanded')) player.classList.remove('expanded');
+  else {
+    try { await player.requestFullscreen(); }
+    catch { player.classList.add('expanded'); }
+  }
+  syncFullscreen();
 };
-document.onfullscreenchange=()=>{el('full').textContent=document.fullscreenElement?'전체화면 종료':'전체화면';};
+document.addEventListener('fullscreenchange',syncFullscreen);
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && player.classList.contains('expanded')) {
+    player.classList.remove('expanded');
+    syncFullscreen();
+  }
+});
