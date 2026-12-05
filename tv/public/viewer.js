@@ -52,6 +52,9 @@ async function watch() {
     const offer=await call('watch',{live:liveId,turn:true});
     if (ticket!==attempt) return;
     const peer=pc=makePeer(offer.iceServers,tlsOnly), stream=new MediaStream();
+    peer.onicecandidate=event=>{
+      if (ticket===attempt && event.candidate) watermark.useLocalCandidates(event.candidate.candidate);
+    };
     peer.ontrack=e=>{stream.addTrack(e.track); video.srcObject=stream; video.play().catch(()=>{});};
     peer.onconnectionstatechange=()=>{
       if (peer.connectionState==='failed') failed(ticket);
@@ -61,6 +64,7 @@ async function watch() {
     await peer.setRemoteDescription(offer.description);
     const description=await localSDP(peer,'answer');
     if (ticket!==attempt) return;
+    watermark.useLocalCandidates(description.sdp);
     await call('answer',{token:offer.token,description});
     if (ticket!==attempt) return;
     joining=false;
