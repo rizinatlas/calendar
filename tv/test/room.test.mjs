@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {WatchRoom,dayNumber,midnight} from '../src/room.mjs';
+import worker from '../src/worker.mjs';
+import {checkCapture,captureOptions} from '../public/media.js';
+
+const offer = {type:'offer',sdp:'v=0\r\nexample'};
+const answer = {...offer,type:'answer'};
+const tracks = [{kind:'video',mid:'0'},{kind:'audio',mid:'1'}];
+function setup(){
+  const db = new DatabaseSync(':memory:');
+  const sockets = [];
+  const sql={exec(query,...args){
+    const stmt=db.prepare(query);
+    const rows=stmt.columns().length ? stmt.all(...args) : (stmt.run(...args),[]);
+    return {toArray:()=>rows};
+  }};
+  let alarm=null;
+  const storage={sql, getAlarm:async()=>alarm, setAlarm:async n=>{alarm=n;},transactionSync(fn){
+    db.exec('BEGIN');try{fn();db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
+  }};
+  const calls=[];
+  const room=new WatchRoom({storage,getWebSockets:()=>sockets,waitUntil:p=>p.catch(()=>{})},{ADMIN_KEY:'testing-only'});
+  room.api=async(path,method,body)=>{
+    calls.push({path,method,body});
+    if(path==='new')return {sessionId:'session-'+calls.length};
+    if(path.endsWith('/tracks/new'))return {sessionDescription:body.tracks[0].location==='local'?answer:offer};
+    return {};
+  };
+  function socket(studio=false){
+    let state={actor:'actor'+sockets.length,nick:'guest-'+sockets.length,admin:false,studio};
+    const s={received:[],serializeAttachment:data=>{state=structuredClone(data);},deserializeAttachment:()=>structuredClone(state),
+      send(data){this.received.push(JSON.parse(data));},close(){}};
+    sockets.push(s);return s;
+  }
+  return {room,sql,socket,calls,storage};
+}
+test('same-origin sockets only and publisher UI only on onair',async()=>{
+  const assets={fetch:r=>new Response(new URL(r.url).pathname)};
+  for(const [host,path] of [['tv.mma.gallery','/index.html'],['onair.mma.gallery','/studio.html']]){
+    assert.equal(await (await worker.fetch(new Request('https://'+host),{ASSETS:assets})).text(),path);
+  }
+  assert.equal((await worker.fetch(new Request('https://tv.mma.gallery/studio.html'),{})).status,404);
+  assert.equal((await worker.fetch(new Request('https://tv.mma.gallery/api/room',{headers:{Origin:'https://elsewhere.test'}}),{})).status,403);
+});
+test('anonymous chat is persisted and broadcast to both guests; message and rate limits apply',async()=>{
+  const {room,socket,sql}=setup(),a=socket(),b=socket();
+  await room.command(a,{op:'chat',text:'  경기 시작  '});
+  assert.deepEqual(a.received,b.received);
+  assert.equal(b.received[0].row.body,'경기 시작');
+  assert.equal(sql.exec('SELECT * FROM chat').toArray().length,1);
+  for(const text of ['   ','a'.repeat(401)]) await assert.rejects(room.command(a,{op:'chat',text}));
+  for(let i=0;i<11;i++)await room.command(a,{op:'chat',text:'a'});
+  await assert.rejects(room.command(a,{op:'chat',text:'a'}),/잠시 후/);
+});
+test('KST midnight deletes persisted messages, clears connected viewers, preserves live broadcast',async()=>{
+  const {room,socket,sql}=setup(),a=socket();
+  const at=Date.parse('2026-12-05T14:59:59.999Z'),next=at+1;
+  assert.equal(midnight(at),next);assert.equal(dayNumber(at)+1,dayNumber(next));
+  room.rollDay(at);await room.command(a,{op:'chat',text:'1라운드'});
+  a.serializeAttachment({...a.deserializeAttachment(),cast:{id:'onair',ready:true,until:Date.now()+50000}});
+  room.rollDay(next);room.rollDay(next);
+  assert.deepEqual(sql.exec('SELECT * FROM chat').toArray(),[]);
+  assert.equal(a.received.filter(x=>x.type==='reset').length,1);
+  assert.equal(room.live().id,'onair');
+});
+test('missed midnight alarm is repaired before processing the next chat',async()=>{
+  const {room,socket,sql}=setup(),a=socket();room.rollDay(Date.now()-86400000);
+  await room.command(a,{op:'chat',text:'yesterday'});
+  await room.webSocketMessage(a,JSON.stringify({id:1,op:'chat',text:'today'}));
+  assert.deepEqual(sql.exec('SELECT body FROM chat').toArray().map(r=>r.body),['today']);
+});
+test('studio authentication is required; one broadcaster; viewers subscribe only to the active publication',async()=>{
+  const {room,socket,calls}=setup(),host=socket(true),guest=socket(),other=socket(true);
+  const publish={op:'publish',description:offer,tracks};
+  await assert.rejects(room.command(guest,publish));
+  await assert.rejects(room.command(guest,{op:'auth',key:'testing-only'}));
+  await assert.rejects(room.command(host,{op:'auth',key:'bad'}));
+  for(const s of [host,other])await room.command(s,{op:'auth',key:'testing-only'});
+  await assert.rejects(room.command(host,{...publish,tracks:[tracks[0]]}));
+  const published=await room.command(host,publish);
+  assert.equal(published.description.type,'answer');assert.equal(room.live(),null);
+  await assert.rejects(room.command(other,publish));
+  await room.command(host,{op:'ready',live:published.live});
+  const view=await room.command(guest,{op:'watch',live:published.live,tracks:[{kind:'other'}]});
+  assert.equal(view.description.type,'offer');
+  assert.deepEqual(calls.at(-1).body.tracks.map(t=>t.trackName),['video','audio']);
+  await assert.rejects(room.command(other,{op:'answer',token:view.token,description:answer}));
+  await room.command(guest,{op:'answer',token:view.token,description:answer});
+  assert.equal(calls.at(-1).method,'PUT');
+  await assert.rejects(room.command(guest,{op:'stop',live:published.live}));
+  await room.command(host,{op:'stop',live:published.live});
+  assert.equal(room.live(),null);assert.ok(calls.at(-1).path.endsWith('/tracks/close'));
+});
+test('failed publication releases the slot; disconnect and alarm clear stale broadcasts',async()=>{
+  const {room,socket}=setup(),s=socket(true);
+  await room.command(s,{op:'auth',key:'testing-only'});
+  const api=room.api;room.api=async()=>{throw new Error('offline');};
+  await assert.rejects(room.command(s,{op:'publish',description:offer,tracks}));
+  assert.equal(room.host(),undefined);room.api=api;
+  for(const reason of ['close','alarm']){
+    const pub=await room.command(s,{op:'publish',description:offer,tracks});
+    await room.command(s,{op:'ready',live:pub.live});
+    if(reason==='close') room.webSocketClose(s,1000);
+    else{const u=s.deserializeAttachment();u.cast.until=0;s.serializeAttachment(u);await room.alarm();}
+    assert.equal(room.live(),null);
+  }
+});
+test('tab capture excludes browser chrome; source mismatch and missing game audio fail before publication',()=>{
+  assert.equal(captureOptions('browser','720/30').video.displaySurface,'browser');
+  assert.equal(captureOptions('browser','720/30').monitorTypeSurfaces,'exclude');
+  const t={getSettings:()=>({displaySurface:'browser'})};
+  const stream={getVideoTracks:()=>[t],getAudioTracks:()=>[{readyState:'live'}]};
+  assert.equal(checkCapture(stream,'browser'),stream);assert.equal(t.contentHint,'motion');
+  assert.throws(()=>checkCapture(stream,'monitor'));
+  assert.throws(()=>checkCapture({...stream,getAudioTracks:()=>[]},'browser'),/오디오/);
+});
