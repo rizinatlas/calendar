@@ -11,7 +11,6 @@
   <main class="onair"><div class="titlebar"><h1>방송 송출실</h1><span class="tag" id="air">방송 대기</span></div>    <section id="studio" aria-labelledby="studio-heading"><div class="studio-head"><h2 id="studio-heading">송출 관리</h2></div>
       <form id="login"><label for="key">관리자 키</label><div class="fieldrow"><input type="password" id="key" autocomplete="current-password" maxlength="512" required><button>관리자 입장</button></div></form>
       <div id="panel" hidden>
-        <form id="source-form"><label for="source-url">공유할 웹페이지</label><div class="fieldrow"><input id="source-url" type="url" placeholder="https://" required><button>새 탭에서 열기</button></div></form>
         <div class="settings"><label>공유 대상<select id="mode"><option value="browser">웹페이지 탭 · 메뉴 제외</option><option value="window">지정한 앱 창</option><option value="monitor">전체 디스플레이</option></select></label>
           <label>화질<select id="quality"><option value="720/30">720p · 30 fps</option><option value="720/60">720p · 60 fps</option><option value="480/30">480p · 30 fps</option></select></label></div>
         <p class="help" id="share-help">경기 탭을 선택하고 ‘탭 오디오 공유’를 켜세요. 주소창과 다른 탭은 공유되지 않습니다.</p>
