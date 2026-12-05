@@ -11,12 +11,14 @@
   <main><div class="titlebar"><h1>같이 보기</h1><span class="tag" id="air">방송 대기</span></div>
     <div class="layout"><section aria-label="경기 영상">
       <div class="player" id="player">
-        <video id="viewer" playsinline autoplay muted></video>
+        <video id="viewer" playsinline autoplay muted disablepictureinpicture></video>
+        <span id="watermark" hidden aria-hidden="true"></span>
         <div id="slate"><div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
           <h2 id="player-title">방송 대기 중</h2><p id="player-note">방송이 시작되면 이곳에 경기 화면이 표시됩니다.</p>
           <button id="retry" hidden>다시 연결</button></div>
         <div class="controls"><button id="sound" disabled>소리 켜기</button><button id="full">전체화면</button></div>
       </div>
+      <p class="watermark-notice">시청 중 본인의 접속 IP와 시청자 코드가 영상에 잠시 표시됩니다.</p>
     </section>
     <aside class="chat" aria-label="실시간 채팅"><div class="chat-head"><h2>실시간 채팅</h2><small id="connection">연결 중</small></div>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>

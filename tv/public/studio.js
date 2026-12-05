@@ -76,7 +76,9 @@ el('start').onclick=async()=>{
   const ticket=revision;
   busy=true;controls();note('영상 중계 서버에 연결하고 있습니다.');
   try {
-    const peer=pc=makePeer();
+    const {iceServers}=await call('publisher-ice');
+    if(ticket!==revision)return;
+    const peer=pc=makePeer(iceServers);
     const links=source.getTracks().map(track=>({track,tx:peer.addTransceiver(track,{direction:'sendonly',streams:[source]})}));
     const description=await localSDP(peer,'offer');
     if(ticket!==revision)return;

@@ -66,17 +66,21 @@ export class WatchRoom {
   }
   async fetch(request) {
     const now = Date.now();
-    const actor = await digest(dayNumber(now) + '/' + (request.headers.get('CF-Connecting-IP') || 'local'));
+    const ip = request.headers.get('CF-Connecting-IP') || '';
+    const actor = await digest(dayNumber(now) + '/' + (ip || 'local'));
     this.rollDay(Date.now());
     try { this.charge('join/'+actor, 100, 60000); }
     catch { return new Response(null, { status: 429 }); }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    const nick = '관객-' + crypto.randomUUID().slice(0, 6);
+    const code = crypto.randomUUID().replaceAll('-', '').slice(0,12).toUpperCase();
+    const nick = '관객-' + code.slice(0,6).toLowerCase();
     const studio = ['onair.mma.gallery','onair.localhost'].includes(new URL(request.url).hostname);
     pair[1].serializeAttachment({ nick, actor, studio, admin: false });
     const rows = this.db.exec('SELECT * FROM (SELECT * FROM chat ORDER BY id DESC LIMIT ?) ORDER BY id', HISTORY).toArray();
-    send(pair[1], {type:'hello', nick, rows, day:dayNumber(Date.now()), live:this.live()?.id || null});
+    const hello = {type:'hello', nick, rows, day:dayNumber(Date.now()), live:this.live()?.id || null};
+    if (!studio) hello.watermark = {ip, code};
+    send(pair[1], hello);
     await this.schedule();
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -90,6 +94,26 @@ export class WatchRoom {
     const result = await response.json().catch(() => ({}));
     check(response.ok && !result.errorCode && !result.tracks?.some(t => t.errorCode), '영상 중계 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     return result;
+  }
+  async iceServers() {
+    const {TURN_KEY_ID, TURN_KEY_API_TOKEN} = this.env;
+    if (!TURN_KEY_ID || !TURN_KEY_API_TOKEN) return [];
+    try {
+      const url = 'https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(TURN_KEY_ID) + '/credentials/generate-ice-servers';
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {Authorization: 'Bearer ' + TURN_KEY_API_TOKEN, 'Content-Type': 'application/json'},
+        body: JSON.stringify({ttl: 12 * 3600}),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const {iceServers} = await response.json();
+      if (!Array.isArray(iceServers) || !iceServers.some(s => s.username && s.credential)) throw new Error('Invalid ICE configuration');
+      return iceServers;
+    } catch {
+      console.warn('TURN credentials unavailable; using direct ICE.');
+      return [];
+    }
   }
   closeTracks(cast) {
     if (!cast?.session || !cast.tracks?.length) return;
@@ -149,6 +173,10 @@ export class WatchRoom {
       return;
     }
     check(user.admin, '관리자 모드에서만 송출할 수 있습니다.');
+    if (msg.op === 'publisher-ice') {
+      this.charge('publisher-ice/'+user.actor, 10, 60000);
+      return {iceServers: await this.iceServers()};
+    }
     if (msg.op === 'publish') return this.publish(socket,msg);
     if (msg.op === 'stop') { if (user.cast?.id === msg.live) this.stop(socket); return; }
     check(user.cast && user.cast.id === msg.live && user.cast.session, '송출 세션이 종료되었습니다.');
@@ -198,10 +226,11 @@ export class WatchRoom {
     check(session, '시청 세션을 만들지 못했습니다.');
     const tracks = cast.tracks.map(t => ({location:'remote', sessionId:cast.session, trackName:t.trackName}));
     const result = await this.api(session+'/tracks/new', 'POST', {tracks});
-    check(stateOf(socket).view?.token === token && this.live()?.id === cast.id, '방송이 변경되었습니다.');
     const offer = sdp(result.sessionDescription,'offer');
+    const iceServers = msg.turn === true ? await this.iceServers() : [];
+    check(stateOf(socket).view?.token === token && this.live()?.id === cast.id, '방송이 변경되었습니다.');
     save(socket,{view:{token,live:cast.id,session}});
-    return {token, description:offer};
+    return {token, description:offer, iceServers};
   }
 }
 function stateOfSafe(s) { return s ? stateOf(s) : null; }
