@@ -1,6 +1,7 @@
 import {el,connect} from './room-client.js';
 import {makePeer,localSDP} from './media.js';
 const video = el('viewer'), lines = el('messages');
+const tlsOnly = new URLSearchParams(location.search).get('relay') === 'tls';
 let pc, liveId, day, attempt = 0, wake, clock, joining = false;
 const today = () => Math.floor((Date.now()+32400000)/86400000);
 function resetClock() {
@@ -45,15 +46,15 @@ async function watch() {
   const ticket=++attempt;
   try {
     slate('방송 연결 중','경기 화면을 불러오고 있습니다.');
-    const peer=pc=makePeer(), stream=new MediaStream();
+    const offer=await call('watch',{live:liveId,turn:true});
+    if (ticket!==attempt) return;
+    const peer=pc=makePeer(offer.iceServers,tlsOnly), stream=new MediaStream();
     peer.ontrack=e=>{stream.addTrack(e.track); video.srcObject=stream; video.play().catch(()=>{});};
     peer.onconnectionstatechange=()=>{
       if (peer.connectionState==='failed') failed(ticket);
       if (peer.connectionState==='disconnected') { clearTimeout(wake); wake=setTimeout(()=>failed(ticket),8000); }
       if (peer.connectionState==='connected') clearTimeout(wake);
     };
-    const offer=await call('watch',{live:liveId});
-    if (ticket!==attempt) return;
     await peer.setRemoteDescription(offer.description);
     const description=await localSDP(peer,'answer');
     if (ticket!==attempt) return;
